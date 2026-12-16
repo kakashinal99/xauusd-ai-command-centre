@@ -22,9 +22,11 @@ function Icon({ children }: { children: React.ReactNode }) {
   return <span className="nav-icon" aria-hidden="true">{children}</span>;
 }
 
-function DashboardContent({ onLogout, email }: { onLogout: () => void; email: string }) {
+function DashboardContent({ onLogout, email, token }: { onLogout: () => void; email: string; token: string }) {
   const [storage, setStorage] = useState<{candles:number;ticks:number;latest_candle:string|null;latest_tick:string|null}|null>(null);
   const [apiState, setApiState] = useState<"checking"|"online"|"offline">("checking");
+  const [ctraderBusy, setCtraderBusy] = useState(false);
+  const [ctraderError, setCtraderError] = useState("");
   useEffect(() => {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!base) { setApiState("offline"); return; }
@@ -33,6 +35,23 @@ function DashboardContent({ onLogout, email }: { onLogout: () => void; email: st
       .then((data) => { setStorage(data); setApiState("online"); })
       .catch(() => setApiState("offline"));
   }, []);
+  async function connectCtraderDemo() {
+    setCtraderBusy(true);
+    setCtraderError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/ctrader/connect", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store"
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Unable to start cTrader connection");
+      if (data.environment !== "demo" || !data.authorization_url) throw new Error("cTrader Demo authorization is unavailable");
+      window.location.assign(data.authorization_url);
+    } catch (error) {
+      setCtraderError(error instanceof Error ? error.message : "Unable to connect to cTrader");
+      setCtraderBusy(false);
+    }
+  }
   return (
     <main className="shell">
       <aside className="sidebar">
@@ -51,10 +70,11 @@ function DashboardContent({ onLogout, email }: { onLogout: () => void; email: st
       <section className="main">
         <header className="topbar">
           <div><div className="eyebrow">TRADING INTELLIGENCE / OVERVIEW</div><h1>Market overview</h1></div>
-          <div className="top-actions"><span className="demo-pill">● DEMO DATA</span><div className="account-chip">{email}</div><button className="logout-button" onClick={onLogout}>SIGN OUT</button></div>
+          <div className="top-actions"><span className="demo-pill">● DEMO DATA</span><div className="account-chip">{email}</div><button className="ctrader-connect" type="button" onClick={connectCtraderDemo} disabled={ctraderBusy || !API_BASE}>{ctraderBusy ? "CONNECTING…" : "CONNECT CTRADER DEMO"}</button><button className="logout-button" onClick={onLogout}>SIGN OUT</button></div>
         </header>
 
-        <div className="notice"><span>i</span><div><strong>Preview environment</strong><p>Illustrative market values only. Live Pepperstone cTrader data is not connected yet. No orders can be placed from this dashboard.</p></div></div>
+        {ctraderError && <div className="ctrader-error" role="status">{ctraderError}</div>}
+        <div className="notice"><span>i</span><div><strong>Preview environment</strong><p>Illustrative market values only. Link a cTrader Demo account for read-only account access. This dashboard cannot place orders.</p></div></div>
 
         <section className="storage-strip" aria-label="Cloud data storage status">
           <div><span className={apiState === "online" ? "status-led online" : "status-led"} /> CLOUD API <strong>{apiState === "online" ? "CONNECTED" : apiState === "checking" ? "CHECKING" : "NOT CONNECTED"}</strong></div>
@@ -153,5 +173,5 @@ export default function DashboardPage() {
       </form>
     </main>
   );
-  return <DashboardContent onLogout={logout} email={user.email} />;
+  return <DashboardContent onLogout={logout} email={user.email} token={token} />;
 }
