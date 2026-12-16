@@ -157,12 +157,15 @@ async def place_demo_order(
         result = await _request(ws, 2106, order_payload, 2126)
     finally:
         await ws.close()
+    execution_type = result.get("executionType")
+    if execution_type in (7, "ORDER_REJECTED"):
+        raise HTTPException(status_code=502, detail="cTrader rejected the Demo order")
     return {
         "status": "accepted",
         "environment": "demo",
         "symbol": "XAUUSD",
         "side": payload.side,
         "volume_cents": payload.volume_cents,
-        "execution_type": result.get("executionType"),
+        "execution_type": execution_type,
         "message": "cTrader Demo order request was accepted; check cTrader for final execution status.",
     }

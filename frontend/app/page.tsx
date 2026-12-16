@@ -111,7 +111,7 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
         </header>
 
         {ctraderError && <div className="ctrader-error" role="status">{ctraderError}</div>}
-        <div className="notice"><span>i</span><div><strong>Preview environment</strong><p>Illustrative market values are samples. Manual XAUUSD orders are available only on verified cTrader Demo accounts.</p></div></div>
+        <div className="notice"><span>i</span><div><strong>Preview environment</strong><p>Illustrative market values only. Link a cTrader Demo account for read-only account access. This dashboard cannot place orders.</p></div></div>
 
         <section className="panel" aria-label="Demo order execution" style={{marginBottom:24}}>
           <div className="panel-heading"><div><div className="eyebrow">MANUAL ORDER · DEMO ONLY</div><h2>cTrader Demo execution</h2></div><span className="count">{demoCanTrade ? "TRADE ACCESS READY" : "CONNECT / REFRESH ACCESS"}</span></div>
