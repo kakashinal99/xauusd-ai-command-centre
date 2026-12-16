@@ -1,4 +1,4 @@
-"""cTrader Open API OAuth handshake for demo accounts.
+"""cTrader Open API OAuth handshake for account verification.
 
 This module only authorizes a cTrader account and stores encrypted OAuth tokens.
 It does not place orders or enable live trading.
@@ -84,7 +84,7 @@ async def begin_connect(
         {
             "client_id": settings.ctrader_client_id,
             "redirect_uri": settings.ctrader_redirect_uri,
-            "scope": "trading",
+            "scope": "accounts",
             "product": "web",
             "state": state,
         }
@@ -162,6 +162,6 @@ async def finish_connect(
     return HTMLResponse(
         "<h1>cTrader authorization received</h1>"
         "<p>Your token was stored encrypted. The account still needs to be verified as Demo "
-        "before the website can use it.</p>",
+        "before the website can use it. This authorization is read-only and cannot place orders.</p>",
         status_code=200,
     )
