@@ -84,7 +84,7 @@ async def begin_connect(
         {
             "client_id": settings.ctrader_client_id,
             "redirect_uri": settings.ctrader_redirect_uri,
-            "scope": "accounts",
+            "scope": "trading",
             "product": "web",
             "state": state,
         }
@@ -162,6 +162,6 @@ async def finish_connect(
     return HTMLResponse(
         "<h1>cTrader authorization received</h1>"
         "<p>Your token was stored encrypted. The account still needs to be verified as Demo "
-        "before the website can use it. This authorization is read-only and cannot place orders.</p>",
+        "before the website can use it. Order execution is limited to verified Demo accounts.</p>",
         status_code=200,
     )

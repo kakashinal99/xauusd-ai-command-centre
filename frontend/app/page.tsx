@@ -27,6 +27,15 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
   const [apiState, setApiState] = useState<"checking"|"online"|"offline">("checking");
   const [ctraderBusy, setCtraderBusy] = useState(false);
   const [ctraderError, setCtraderError] = useState("");
+  const [demoAccounts, setDemoAccounts] = useState<{account_id:number;login?:number}[]>([]);
+  const [demoCanTrade, setDemoCanTrade] = useState(false);
+  const [orderSide, setOrderSide] = useState<"BUY"|"SELL">("BUY");
+  const [orderAccount, setOrderAccount] = useState("");
+  const [orderVolume, setOrderVolume] = useState("100");
+  const [stopLossDistance, setStopLossDistance] = useState("1");
+  const [takeProfitDistance, setTakeProfitDistance] = useState("2");
+  const [orderBusy, setOrderBusy] = useState(false);
+  const [orderMessage, setOrderMessage] = useState("");
   useEffect(() => {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!base) { setApiState("offline"); return; }
@@ -35,6 +44,34 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
       .then((data) => { setStorage(data); setApiState("online"); })
       .catch(() => setApiState("offline"));
   }, []);
+  useEffect(() => {
+    if (!API_BASE || !token) return;
+    fetch(API_BASE + "/api/v1/ctrader/accounts", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+      .then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.detail || "Unable to load Demo accounts"); return data; })
+      .then((data) => { setDemoAccounts(data.accounts || []); setDemoCanTrade(Boolean(data.can_trade)); if (data.accounts?.length) setOrderAccount(String(data.accounts[0].account_id)); })
+      .catch((error) => setOrderMessage(error instanceof Error ? error.message : "Unable to load Demo accounts"));
+  }, [token]);
+  async function submitDemoOrder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!window.confirm("Hantar satu market order XAUUSD ke akaun cTrader DEMO sahaja?")) return;
+    setOrderBusy(true); setOrderMessage("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/ctrader/orders/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          account_id: Number(orderAccount), side: orderSide, volume_cents: Number(orderVolume),
+          stop_loss_distance: Number(stopLossDistance), take_profit_distance: Number(takeProfitDistance),
+          confirm_demo_order: true
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Demo order failed");
+      setOrderMessage(data.message || "Demo order request accepted.");
+    } catch (error) {
+      setOrderMessage(error instanceof Error ? error.message : "Demo order failed");
+    } finally { setOrderBusy(false); }
+  }
   async function connectCtraderDemo() {
     setCtraderBusy(true);
     setCtraderError("");
@@ -75,6 +112,20 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
 
         {ctraderError && <div className="ctrader-error" role="status">{ctraderError}</div>}
         <div className="notice"><span>i</span><div><strong>Preview environment</strong><p>Illustrative market values only. Link a cTrader Demo account for read-only account access. This dashboard cannot place orders.</p></div></div>
+
+        <section className="panel" aria-label="Demo order execution" style={{marginBottom:24}}>
+          <div className="panel-heading"><div><div className="eyebrow">MANUAL ORDER · DEMO ONLY</div><h2>cTrader Demo execution</h2></div><span className="count">{demoCanTrade ? "TRADE ACCESS READY" : "CONNECT / REFRESH ACCESS"}</span></div>
+          <p className="panel-note">Only verified Demo accounts are shown. Volume uses cTrader 0.01-unit increments (maximum 10 units). Stop-loss and take-profit are required as price distances.</p>
+          <form onSubmit={submitDemoOrder} style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"end"}}>
+            <label>Demo account<select required value={orderAccount} onChange={e=>setOrderAccount(e.target.value)} disabled={!demoAccounts.length || !demoCanTrade} style={{display:"block",padding:10,marginTop:6}}><option value="">Select Demo account</option>{demoAccounts.map(a=><option key={a.account_id} value={a.account_id}>Demo · {a.login ? "••"+String(a.login).slice(-4) : a.account_id}</option>)}</select></label>
+            <label>Side<select value={orderSide} onChange={e=>setOrderSide(e.target.value as "BUY"|"SELL")} disabled={!demoCanTrade} style={{display:"block",padding:10,marginTop:6}}><option>BUY</option><option>SELL</option></select></label>
+            <label>Volume cents (100–1000)<input type="number" min="100" max="1000" step="1" required value={orderVolume} onChange={e=>setOrderVolume(e.target.value)} disabled={!demoCanTrade} style={{display:"block",padding:10,marginTop:6,width:150}} /></label>
+            <label>SL distance<input type="number" min="0.01" max="100" step="0.01" required value={stopLossDistance} onChange={e=>setStopLossDistance(e.target.value)} disabled={!demoCanTrade} style={{display:"block",padding:10,marginTop:6,width:130}} /></label>
+            <label>TP distance<input type="number" min="0.01" max="100" step="0.01" required value={takeProfitDistance} onChange={e=>setTakeProfitDistance(e.target.value)} disabled={!demoCanTrade} style={{display:"block",padding:10,marginTop:6,width:130}} /></label>
+            <button className="ctrader-connect" type="submit" disabled={orderBusy || !demoCanTrade || !orderAccount}>{orderBusy ? "SENDING…" : "SEND DEMO ORDER"}</button>
+          </form>
+          {orderMessage && <p role="status" className="panel-note">{orderMessage}</p>}
+        </section>
 
         <section className="storage-strip" aria-label="Cloud data storage status">
           <div><span className={apiState === "online" ? "status-led online" : "status-led"} /> CLOUD API <strong>{apiState === "online" ? "CONNECTED" : apiState === "checking" ? "CHECKING" : "NOT CONNECTED"}</strong></div>
