@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     ctrader_access_token: str = ""
     ctrader_refresh_token: str = ""
     ctrader_account_id: str = ""
+    ctrader_token_encryption_key: str = ""
     ctrader_environment: str = "demo"
     twelve_data_api_key: str = ""
     twelve_data_symbol: str = "XAU/USD"
