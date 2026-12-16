@@ -175,10 +175,16 @@ async def get_demo_quote(
         raise HTTPException(status_code=502, detail="cTrader returned a quote without bid or ask")
     price = (bid + ask) / 2 if bid is not None and ask is not None else (bid or ask)
     stamp = spot.get("timestamp")
-    event_time = (
-        datetime.fromtimestamp(int(stamp) / 1000, tz=timezone.utc)
-        if stamp is not None else datetime.now(timezone.utc)
-    )
+    now = datetime.now(timezone.utc)
+    if stamp is None:
+        event_time = now
+    else:
+        stamp_value = int(stamp)
+        event_time = datetime.fromtimestamp(
+            stamp_value / 1000 if stamp_value > 10_000_000_000 else stamp_value,
+            tz=timezone.utc,
+        )
+    quote_age_seconds = (now - event_time).total_seconds()
     return {
         "symbol": "XAUUSD",
         "environment": "demo",
@@ -188,4 +194,5 @@ async def get_demo_quote(
         "price": price,
         "event_time": event_time,
         "source_connected": True,
+        "quote_fresh": -30 <= quote_age_seconds <= 90,
     }
