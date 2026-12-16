@@ -99,7 +99,7 @@ async def _open_account_session(access_token: str, account_id: int | None = None
         chosen = next((item for item in demo_accounts if int(item["ctidTraderAccountId"]) == account_id), None)
         if chosen is None:
             raise HTTPException(status_code=403, detail="Selected account is not verified as a cTrader Demo account")
-        if permission != TRADE_PERMISSION:
+        if permission not in (TRADE_PERMISSION, 'SCOPE_TRADE'):
             raise HTTPException(status_code=403, detail="Reconnect cTrader and approve trading access before placing a Demo order")
         await _request(ws, 2102, {"ctidTraderAccountId": account_id, "accessToken": access_token}, 2103)
         return ws, chosen, permission
