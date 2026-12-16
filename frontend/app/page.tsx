@@ -3,13 +3,17 @@
 import { useEffect, useState } from "react";
 
 const prices = [2318, 2320, 2317, 2324, 2322, 2327, 2325, 2331, 2328, 2334, 2332, 2337, 2335, 2340, 2338, 2344, 2341, 2346, 2343, 2349, 2347, 2352, 2348, 2354, 2351, 2357, 2354, 2359, 2356, 2362, 2359, 2365, 2361, 2367, 2364, 2370];
-const min = Math.min(...prices);
-const max = Math.max(...prices);
-const points = prices.map((price, index) => {
-  const x = (index / (prices.length - 1)) * 1000;
-  const y = 190 - ((price - min) / (max - min)) * 150;
-  return `${x},${y}`;
-}).join(" ");
+function chartPoints(values: number[]) {
+  if (values.length < 2) return "";
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const range = high - low || 1;
+  return values.map((price, index) => {
+    const x = (index / (values.length - 1)) * 1000;
+    const y = 190 - ((price - low) / range) * 150;
+    return `${x},${y}`;
+  }).join(" ");
+}
 
 const strategies = [
   { name: "Donchian ATR", type: "Breakout", status: "Research", trades: "—", pf: "—" },
@@ -27,6 +31,11 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
   const [apiState, setApiState] = useState<"checking"|"online"|"offline">("checking");
   const [ctraderBusy, setCtraderBusy] = useState(false);
   const [ctraderError, setCtraderError] = useState("");
+  const [demoAccounts, setDemoAccounts] = useState<{account_id:number;login?:number}[]>([]);
+  const [feedAccount, setFeedAccount] = useState("");
+  const [quote, setQuote] = useState<{price:string|number;bid:string|number|null;ask:string|number|null;event_time:string;source_connected:boolean;quote_fresh:boolean}|null>(null);
+  const [quoteHistory, setQuoteHistory] = useState<number[]>([]);
+  const [feedError, setFeedError] = useState("");
   useEffect(() => {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!base) { setApiState("offline"); return; }
@@ -35,6 +44,53 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
       .then((data) => { setStorage(data); setApiState("online"); })
       .catch(() => setApiState("offline"));
   }, []);
+  useEffect(() => {
+    if (!API_BASE || !token) return;
+    let active = true;
+    fetch(API_BASE + "/api/v1/ctrader/accounts", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
+      .then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.detail || "Connect cTrader Demo first"); return data; })
+      .then((data) => {
+        if (!active) return;
+        setDemoAccounts(data.accounts || []);
+        if (data.accounts?.length) setFeedAccount(String(data.accounts[0].account_id));
+        else setFeedError("No verified cTrader Demo account is connected.");
+      })
+      .catch((error) => { if (active) setFeedError(error instanceof Error ? error.message : "Unable to load cTrader Demo accounts"); });
+    return () => { active = false; };
+  }, [token]);
+  useEffect(() => {
+    if (!API_BASE || !token || !feedAccount) return;
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const response = await fetch(API_BASE + "/api/v1/ctrader/quote?account_id=" + encodeURIComponent(feedAccount), {
+          headers: { Authorization: "Bearer " + token }, cache: "no-store"
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "cTrader quote unavailable");
+        if (!active) return;
+        setQuote(data);
+        setFeedError("");
+        setQuoteHistory((previous) => previous[previous.length - 1] === Number(data.price)
+          ? previous
+          : [...previous, Number(data.price)].slice(-36));
+      } catch (error) {
+        if (!active) return;
+        setQuote(null);
+        setFeedError(error instanceof Error ? error.message : "cTrader quote unavailable");
+      } finally {
+        if (active) timer = window.setTimeout(poll, 5000);
+      }
+    };
+    poll();
+    return () => { active = false; if (timer) window.clearTimeout(timer); };
+  }, [token, feedAccount]);
+  const displayedPrice = quote ? Number(quote.price) : 2367.4;
+  const quoteAvailable = Boolean(quote?.source_connected);
+  const liveQuote = Boolean(quote?.source_connected && quote.quote_fresh);
+  const chartLive = liveQuote && quoteHistory.length > 1;
+  const points = chartPoints(chartLive ? quoteHistory : prices);
   async function connectCtraderDemo() {
     setCtraderBusy(true);
     setCtraderError("");
@@ -70,30 +126,31 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
       <section className="main">
         <header className="topbar">
           <div><div className="eyebrow">TRADING INTELLIGENCE / OVERVIEW</div><h1>Market overview</h1></div>
-          <div className="top-actions"><span className="demo-pill">● DEMO DATA</span><div className="account-chip">{email}</div><button className="ctrader-connect" type="button" onClick={connectCtraderDemo} disabled={ctraderBusy || !API_BASE}>{ctraderBusy ? "CONNECTING…" : "CONNECT CTRADER DEMO"}</button><button className="logout-button" onClick={onLogout}>SIGN OUT</button></div>
+          <div className="top-actions"><span className="demo-pill">{liveQuote ? "● CTRADER DEMO LIVE" : quoteAvailable ? "● LAST CTRADER QUOTE" : "● SAMPLE DATA"}</span><div className="account-chip">{email}</div><button className="ctrader-connect" type="button" onClick={connectCtraderDemo} disabled={ctraderBusy || !API_BASE}>{ctraderBusy ? "CONNECTING…" : "CONNECT CTRADER DEMO"}</button><button className="logout-button" onClick={onLogout}>SIGN OUT</button></div>
         </header>
 
         {ctraderError && <div className="ctrader-error" role="status">{ctraderError}</div>}
-        <div className="notice"><span>i</span><div><strong>Preview environment</strong><p>Illustrative market values only. Link a cTrader Demo account for read-only account access. This dashboard cannot place orders.</p></div></div>
+        <div className="notice"><span>i</span><div><strong>{liveQuote ? "cTrader Demo feed connected" : quoteAvailable ? "Last cTrader Demo quote · feed stale" : "Waiting for cTrader Demo feed"}</strong><p>{liveQuote ? "Bid/ask quotes come from the selected cTrader Demo account and refresh every five seconds." : quoteAvailable ? "The last quote is shown, but its timestamp is older than 90 seconds." : "Connect a cTrader Demo account to replace the sample price. This feed is read-only; no trades are sent."}</p>{feedError && <small role="status">{feedError}</small>}</div></div>
 
+        {demoAccounts.length > 0 && <div className="notice"><span>i</span><div><strong>Quote account</strong><select aria-label="cTrader Demo quote account" value={feedAccount} onChange={e=>{setQuoteHistory([]);setFeedAccount(e.target.value);}} style={{display:"block",padding:8,marginTop:6}}>{demoAccounts.map((account,index)=><option key={account.account_id} value={account.account_id}>Demo account {index + 1}{account.login ? " · " + String(account.login).slice(-4) : ""}</option>)}</select></div></div>}
         <section className="storage-strip" aria-label="Cloud data storage status">
           <div><span className={apiState === "online" ? "status-led online" : "status-led"} /> CLOUD API <strong>{apiState === "online" ? "CONNECTED" : apiState === "checking" ? "CHECKING" : "NOT CONNECTED"}</strong></div>
           <div>STORED CANDLES <strong>{storage ? storage.candles.toLocaleString() : "—"}</strong></div>
           <div>STORED TICKS <strong>{storage ? storage.ticks.toLocaleString() : "—"}</strong></div>
-          <div>LAST MARKET UPDATE <strong>{storage?.latest_tick ? new Date(storage.latest_tick).toLocaleString() : "NO DATA"}</strong></div>
+          <div>LAST FEED UPDATE <strong>{quote?.event_time ? new Date(quote.event_time).toLocaleTimeString() : "NO LIVE QUOTE"}</strong></div>
         </section>
 
         <section className="metric-grid" id="market">
-          <article className="metric-card hero-metric"><div className="metric-head">XAUUSD <span>SPOT PRICE · SAMPLE</span></div><div className="price">$2,367.40 <b>+0.42%</b></div><div className="metric-foot">Bid $2,367.20 <i/> Ask $2,367.60</div></article>
-          <article className="metric-card"><div className="metric-head">SPREAD <span>ILLUSTRATIVE</span></div><div className="metric-value">0.40 <small>USD</small></div><div className="metric-foot muted">Broker feed not connected</div></article>
+          <article className="metric-card hero-metric"><div className="metric-head">XAUUSD <span>{liveQuote ? "CTRADER DEMO · LIVE" : quoteAvailable ? "LAST DEMO QUOTE" : "SAMPLE PRICE"}</span></div><div className="price">{liveQuote ? "$" + displayedPrice.toLocaleString("en-US", {minimumFractionDigits:2,maximumFractionDigits:2}) : "$2,367.40"}</div><div className="metric-foot">{quoteAvailable && quote?.bid != null && quote?.ask != null ? <>Bid {Number(quote.bid).toFixed(2)} <i/> Ask {Number(quote.ask).toFixed(2)}</> : "Read-only quote · bid/ask unavailable"}</div></article>
+          <article className="metric-card"><div className="metric-head">SPREAD <span>{liveQuote ? "CTRADER DEMO" : quoteAvailable ? "LAST DEMO QUOTE" : "NO LIVE QUOTE"}</span></div><div className="metric-value">{quoteAvailable && quote?.bid != null && quote?.ask != null ? (Number(quote.ask)-Number(quote.bid)).toFixed(2) : "—"} <small>USD</small></div><div className="metric-foot muted">{quoteAvailable ? "Read-only broker quote" : "Connect cTrader Demo"}</div></article>
           <article className="metric-card"><div className="metric-head">MARKET REGIME <span>HEURISTIC</span></div><div className="metric-value"><span className="regime-dot"/> Trending</div><div className="metric-foot muted">Sample classification only</div></article>
           <article className="metric-card"><div className="metric-head">TRADING MODE <span>SAFETY</span></div><div className="metric-value"><span className="lock">Ⅱ</span> Disabled</div><div className="metric-foot muted">Execution locked</div></article>
         </section>
 
         <section className="panel chart-panel">
-          <div className="panel-heading"><div><div className="eyebrow">PRICE ACTION</div><h2>XAUUSD · M15</h2></div><div className="time-tabs"><button className="selected">15m</button><button>1H</button><button>4H</button><button>1D</button></div></div>
-          <div className="chart-summary"><strong>$2,367.40</strong><span>+9.40 (+0.40%)</span><small>Sample series · not live</small></div>
-          <div className="chart-wrap"><div className="y-labels"><span>2,370</span><span>2,350</span><span>2,330</span><span>2,310</span></div><svg viewBox="0 0 1000 210" preserveAspectRatio="none" role="img" aria-label="Illustrative XAUUSD price chart"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#35d6a0" stopOpacity=".22"/><stop offset="100%" stopColor="#35d6a0" stopOpacity="0"/></linearGradient></defs><path d={`M ${points.replaceAll(" ", " L ")} L 1000,210 L 0,210 Z`} fill="url(#area)"/><polyline points={points} fill="none" stroke="#35d6a0" strokeWidth="3" vectorEffect="non-scaling-stroke"/><line x1="0" y1="42" x2="1000" y2="42" stroke="#29343d" strokeDasharray="5 7"/></svg></div>
+          <div className="panel-heading"><div><div className="eyebrow">PRICE ACTION</div><h2>{chartLive ? "XAUUSD · cTrader Demo" : "XAUUSD · SAMPLE"}</h2></div><div className="time-tabs"><button className="selected">15m</button><button>1H</button><button>4H</button><button>1D</button></div></div>
+          <div className="chart-summary"><strong>{quoteAvailable ? "$" + displayedPrice.toLocaleString("en-US", {minimumFractionDigits:2,maximumFractionDigits:2}) : "$2,367.40"}</strong><span>{liveQuote ? "Bid/ask quote" : quoteAvailable ? "Last quote · stale" : "Illustrative sample"}</span><small>{chartLive ? "Recent cTrader Demo quotes · updates every 5 seconds" : "Sample series · connect cTrader for live quotes"}</small></div>
+          <div className="chart-wrap"><div className="y-labels"><span>{Math.max(...(chartLive ? quoteHistory : prices)).toFixed(2)}</span><span>{(Math.max(...(chartLive ? quoteHistory : prices))*0.997).toFixed(2)}</span><span>{(Math.min(...(chartLive ? quoteHistory : prices))*1.003).toFixed(2)}</span><span>{Math.min(...(chartLive ? quoteHistory : prices)).toFixed(2)}</span></div><svg viewBox="0 0 1000 210" preserveAspectRatio="none" role="img" aria-label={chartLive ? "Recent cTrader Demo quote chart" : "Illustrative XAUUSD sample chart"}><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#35d6a0" stopOpacity=".22"/><stop offset="100%" stopColor="#35d6a0" stopOpacity="0"/></linearGradient></defs><path d={`M ${points.replaceAll(" ", " L ")} L 1000,210 L 0,210 Z`} fill="url(#area)"/><polyline points={points} fill="none" stroke="#35d6a0" strokeWidth="3" vectorEffect="non-scaling-stroke"/><line x1="0" y1="42" x2="1000" y2="42" stroke="#29343d" strokeDasharray="5 7"/></svg></div>
           <div className="chart-x"><span>09:00</span><span>10:00</span><span>11:00</span><span>12:00</span><span>13:00</span><span>14:00</span></div>
         </section>
 

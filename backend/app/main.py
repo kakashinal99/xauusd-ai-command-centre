@@ -9,6 +9,7 @@ from app.backtesting.engine import run_backtest
 from app.backtesting.schemas import BacktestConfig, BacktestRequest, BacktestResult
 from app.config import get_settings
 from app.ctrader_api import router as ctrader_router
+from app.ctrader_feed import router as ctrader_feed_router
 from app.market_data.api import initialize_storage, router as market_data_router
 from app.research.comparison import compare_strategies
 from app.research.stored_backtest import router as stored_backtest_router
@@ -34,6 +35,7 @@ app.add_middleware(
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(account_router, prefix=settings.api_v1_prefix)
 app.include_router(ctrader_router, prefix=settings.api_v1_prefix)
+app.include_router(ctrader_feed_router, prefix=settings.api_v1_prefix)
 app.include_router(market_data_router, prefix=settings.api_v1_prefix)
 app.include_router(stored_backtest_router, prefix=settings.api_v1_prefix)
 

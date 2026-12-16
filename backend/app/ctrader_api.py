@@ -161,7 +161,7 @@ async def finish_connect(
 
     return HTMLResponse(
         "<h1>cTrader authorization received</h1>"
-        "<p>Your token was stored encrypted. The account still needs to be verified as Demo "
-        "before the website can use it. This authorization is read-only and cannot place orders.</p>",
+        "<p>Your token was stored encrypted. The website can now request read-only quotes from a verified Demo account.</p>"
+        "<p><a href=\"https://xauusd-ai-command-centre.onrender.com\">Return to the XAUUSD dashboard</a></p>",
         status_code=200,
     )
