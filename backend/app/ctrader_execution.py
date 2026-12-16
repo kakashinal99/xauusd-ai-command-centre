@@ -118,7 +118,7 @@ async def list_demo_accounts(
     await ws.close()
     return {
         "environment": "demo",
-        "can_trade": permission == TRADE_PERMISSION,
+        "can_trade": permission in (TRADE_PERMISSION, 'SCOPE_TRADE'),
         "accounts": [
             {"account_id": int(item["ctidTraderAccountId"]), "login": item.get("traderLogin")}
             for item in accounts
