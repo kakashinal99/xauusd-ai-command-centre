@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import FeedStatus from "./FeedStatus";
 
 const prices = [2318, 2320, 2317, 2324, 2322, 2327, 2325, 2331, 2328, 2334, 2332, 2337, 2335, 2340, 2338, 2344, 2341, 2346, 2343, 2349, 2347, 2352, 2348, 2354, 2351, 2357, 2354, 2359, 2356, 2362, 2359, 2365, 2361, 2367, 2364, 2370];
 function chartPoints(values: number[]) {
@@ -36,6 +37,8 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
   const [quote, setQuote] = useState<{price:string|number;bid:string|number|null;ask:string|number|null;event_time:string;source_connected:boolean;quote_fresh:boolean}|null>(null);
   const [quoteHistory, setQuoteHistory] = useState<number[]>([]);
   const [feedError, setFeedError] = useState("");
+  const [accountCheck, setAccountCheck] = useState<"checking"|"connected"|"missing"|"error">("checking");
+  const [lastReceivedAt, setLastReceivedAt] = useState<string|null>(null);
   useEffect(() => {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL;
     if (!base) { setApiState("offline"); return; }
@@ -47,16 +50,35 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
   useEffect(() => {
     if (!API_BASE || !token) return;
     let active = true;
-    fetch(API_BASE + "/api/v1/ctrader/accounts", { headers: { Authorization: "Bearer " + token }, cache: "no-store" })
-      .then(async (r) => { const data = await r.json(); if (!r.ok) throw new Error(data.detail || "Connect cTrader Demo first"); return data; })
-      .then((data) => {
+    let timer: number | undefined;
+    const refreshAccounts = async () => {
+      try {
+        const response = await fetch(API_BASE + "/api/v1/ctrader/accounts", {
+          headers: { Authorization: "Bearer " + token }, cache: "no-store"
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Connect cTrader Demo first");
         if (!active) return;
-        setDemoAccounts(data.accounts || []);
-        if (data.accounts?.length) setFeedAccount(String(data.accounts[0].account_id));
-        else setFeedError("No verified cTrader Demo account is connected.");
-      })
-      .catch((error) => { if (active) setFeedError(error instanceof Error ? error.message : "Unable to load cTrader Demo accounts"); });
-    return () => { active = false; };
+        const accounts: {account_id:number;login?:number}[] = data.accounts || [];
+        setDemoAccounts(accounts);
+        setAccountCheck(accounts.length ? "connected" : "missing");
+        setFeedAccount(current => accounts.some(account => String(account.account_id) === current)
+          ? current : accounts.length ? String(accounts[0].account_id) : "");
+        setFeedError(accounts.length ? "" : "No verified cTrader Demo account is connected.");
+        if (!accounts.length) setQuote(null);
+      } catch (error) {
+        if (!active) return;
+        setAccountCheck("error");
+        setDemoAccounts([]);
+        setFeedAccount("");
+        setQuote(null);
+        setFeedError(error instanceof Error ? error.message : "Unable to load cTrader Demo accounts");
+      } finally {
+        if (active) timer = window.setTimeout(refreshAccounts, 30000);
+      }
+    };
+    refreshAccounts();
+    return () => { active = false; if (timer) window.clearTimeout(timer); };
   }, [token]);
   useEffect(() => {
     if (!API_BASE || !token || !feedAccount) return;
@@ -71,6 +93,7 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
         if (!response.ok) throw new Error(data.detail || "cTrader quote unavailable");
         if (!active) return;
         setQuote(data);
+        setLastReceivedAt(new Date().toISOString());
         setFeedError("");
         setQuoteHistory((previous) => previous[previous.length - 1] === Number(data.price)
           ? previous
@@ -132,7 +155,8 @@ function DashboardContent({ onLogout, email, token }: { onLogout: () => void; em
         {ctraderError && <div className="ctrader-error" role="status">{ctraderError}</div>}
         <div className="notice"><span>i</span><div><strong>{liveQuote ? "cTrader Demo feed connected" : quoteAvailable ? "Last cTrader Demo quote · feed stale" : "Waiting for cTrader Demo feed"}</strong><p>{liveQuote ? "Bid/ask quotes come from the selected cTrader Demo account and refresh every five seconds." : quoteAvailable ? "The last quote is shown, but its timestamp is older than 90 seconds." : "Connect a cTrader Demo account to replace the sample price. This feed is read-only; no trades are sent."}</p>{feedError && <small role="status">{feedError}</small>}</div></div>
 
-        {demoAccounts.length > 0 && <div className="notice"><span>i</span><div><strong>Quote account</strong><select aria-label="cTrader Demo quote account" value={feedAccount} onChange={e=>{setQuoteHistory([]);setFeedAccount(e.target.value);}} style={{display:"block",padding:8,marginTop:6}}>{demoAccounts.map((account,index)=><option key={account.account_id} value={account.account_id}>Demo account {index + 1}{account.login ? " · " + String(account.login).slice(-4) : ""}</option>)}</select></div></div>}
+        {demoAccounts.length > 0 && <div className="notice"><span>i</span><div><strong>Quote account</strong><select aria-label="cTrader Demo quote account" value={feedAccount} onChange={e=>{setQuoteHistory([]);setQuote(null);setLastReceivedAt(null);setFeedAccount(e.target.value);}} style={{display:"block",padding:8,marginTop:6}}>{demoAccounts.map((account,index)=><option key={account.account_id} value={account.account_id}>Demo account {index + 1}{account.login ? " · " + String(account.login).slice(-4) : ""}</option>)}</select></div></div>}
+        <FeedStatus apiState={apiState} accountCheck={accountCheck} quote={quote} lastReceivedAt={lastReceivedAt} feedError={feedError} />
         <section className="storage-strip" aria-label="Cloud data storage status">
           <div><span className={apiState === "online" ? "status-led online" : "status-led"} /> CLOUD API <strong>{apiState === "online" ? "CONNECTED" : apiState === "checking" ? "CHECKING" : "NOT CONNECTED"}</strong></div>
           <div>STORED CANDLES <strong>{storage ? storage.candles.toLocaleString() : "—"}</strong></div>
