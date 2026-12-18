@@ -17,3 +17,13 @@
 .logout-button{border:1px solid #34443f;background:#111b1a;color:#a8bbb2;border-radius:5px;padding:9px 11px;font:9px 'DM Mono',monospace;cursor:pointer}
 
 .ctrader-connect{border:1px solid #42665c;background:#14241f;color:#8fe7c1;border-radius:5px;padding:9px 11px;font:9px 'DM Mono',monospace;letter-spacing:.5px;cursor:pointer}.ctrader-connect:hover:not(:disabled){background:#1b3029}.ctrader-connect:disabled{opacity:.55;cursor:not-allowed}.ctrader-error{margin:0 0 12px;padding:10px 12px;border:1px solid #70413e;background:#241715;color:#e7a39c;border-radius:6px;font-size:11px}
+
+.feed-status-panel{border:1px solid var(--line);background:#10171d;border-radius:9px;padding:15px 17px;margin-bottom:14px}
+.feed-status-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:12px}
+.feed-status-heading strong{font-size:14px}.feed-status-heading small,.feed-status-grid small,.feed-status-panel p{color:var(--muted);font-size:10px}
+.feed-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.feed-status-grid>div{border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:5px}
+.feed-status-grid span{color:var(--muted);font:10px 'DM Mono',monospace}.feed-status-grid strong{font-size:12px}
+.feed-status-grid [data-tone=good]{color:var(--green)}.feed-status-grid [data-tone=muted]{color:#d6ad6d}
+.feed-status-panel p{margin:12px 0 0;line-height:1.5}.feed-status-panel a{color:var(--cyan)}
+@media(max-width:900px){.feed-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
