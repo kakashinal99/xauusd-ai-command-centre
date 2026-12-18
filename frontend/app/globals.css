@@ -27,3 +27,7 @@
 .feed-status-grid [data-tone=good]{color:var(--green)}.feed-status-grid [data-tone=muted]{color:#d6ad6d}
 .feed-status-panel p{margin:12px 0 0;line-height:1.5}.feed-status-panel a{color:var(--cyan)}
 @media(max-width:900px){.feed-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.public-gold-panel{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid #31534a;background:#11221d;border-radius:9px;padding:15px 17px;margin-bottom:14px}
+.public-gold-panel strong{font-size:14px;color:var(--text)}.public-gold-panel p{margin:5px 0;color:#a5c6b6;font-size:12px}.public-gold-panel small{color:var(--muted);font-size:10px}.public-gold-panel a{color:var(--cyan)}.public-gold-panel button{white-space:nowrap}
+@media(max-width:560px){.public-gold-panel{align-items:flex-start;flex-direction:column}.public-gold-panel button{align-self:flex-start}}
